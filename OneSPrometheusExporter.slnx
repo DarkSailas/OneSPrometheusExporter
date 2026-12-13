@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/OneSPrometheusExporter.Core/OneSPrometheusExporter.Core.csproj" />
+    <Project Path="src/OneSPrometheusExporter.Gui/OneSPrometheusExporter.Gui.csproj" />
+    <Project Path="src/OneSPrometheusExporter.Service/OneSPrometheusExporter.Service.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/OneSPrometheusExporter.Tests/OneSPrometheusExporter.Tests.csproj" />
+  </Folder>
+</Solution>

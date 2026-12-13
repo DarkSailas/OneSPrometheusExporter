@@ -1,0 +1,820 @@
+<Window x:Class="OneSPrometheusExporter.Gui.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="1С: Prometheus Exporter v1.2.0"
+        WindowState="Maximized"
+        Height="860" Width="1360" MinHeight="680" MinWidth="1020"
+        Background="{StaticResource InkBlack}" Foreground="{StaticResource Vapor}"
+        FontFamily="Segoe UI, Roboto, sans-serif"
+        WindowStartupLocation="CenterScreen"
+        UseLayoutRounding="True" TextOptions.TextFormattingMode="Display"
+        Icon="icon.png">
+
+    <Grid Margin="12,10">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- 1. СТРОГАЯ ИНДУСТРИАЛЬНАЯ ШАПКА ОКНА (Enterprise Monograph Header) -->
+        <Border Grid.Row="0" Background="{StaticResource CharcoalPress}" CornerRadius="0" Padding="14,9" Margin="0,0,0,8" BorderBrush="{StaticResource HairlineBorder}" BorderThickness="1">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <!-- Лаконичный строгий заголовок без лишних плашек-игрушек -->
+                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Image Source="icon.png" Width="24" Height="24" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                    <TextBlock Text="1С: Prometheus Exporter" FontSize="14.5" FontWeight="Bold" Foreground="{StaticResource Vapor}" VerticalAlignment="Center"/>
+                    <Rectangle Width="1" Height="14" Fill="#383838" Margin="12,0" VerticalAlignment="Center"/>
+                    <TextBlock Text="Телеметрия и мониторинг кластера серверов 1С:Предприятие 8.3" FontSize="11.5" Foreground="{StaticResource MidAsh}" VerticalAlignment="Center"/>
+                </StackPanel>
+
+                <!-- Информационная плашка целевого кластера и эндпоинта (без дублирования кнопок вкладок) -->
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Border Background="#141414" BorderBrush="{StaticResource HairlineBorder}" BorderThickness="1" CornerRadius="3" Padding="10,4" Margin="0,0,8,0" ToolTip="Адрес службы 1С RAS для опроса метрик">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="RAS:" Foreground="{StaticResource MidAsh}" FontSize="11" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="TxtHeaderRasEndpoint" Text="localhost:1545" Foreground="{StaticResource Vapor}" FontSize="11" FontWeight="SemiBold" FontFamily="Consolas, monospace" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Background="#141414" BorderBrush="{StaticResource HairlineBorder}" BorderThickness="1" CornerRadius="3" Padding="10,4" ToolTip="Эндпоинт экспортера для сбора метрик Prometheus">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="Метрики:" Foreground="{StaticResource MidAsh}" FontSize="11" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="TxtHeaderMetricsEndpoint" Text="http://localhost:9091/metrics" Foreground="{StaticResource EmberDiode}" FontSize="11" FontWeight="SemiBold" FontFamily="Consolas, monospace" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- 2. ОСНОВНОЙ КОНТЕНТ (Табы) -->
+        <TabControl x:Name="MainTabControl" Grid.Row="1" Background="Transparent" BorderThickness="0">
+
+            <!-- ВКЛАДКА 1: МОНИТОРИНГ И МЕТРИКИ -->
+            <TabItem Header="📊 МЕТРИКИ КЛАСТЕРА">
+                <Grid Margin="0,8,0,0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <StackPanel Grid.Row="0" Margin="0,0,0,10">
+                        <!-- Панель инструментов: запуск, автообновление, поиск/фильтр и экспорт -->
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button Content="⚡ Запросить метрики" Style="{StaticResource PrimaryButton}" Click="FetchMetrics_Click" Margin="0,0,8,0"/>
+                                <CheckBox x:Name="AutoRefreshCheck" Content="Автообновление (10 с)" Foreground="{StaticResource Vapor}" VerticalAlignment="Center" Margin="6,0,12,0" Checked="AutoRefresh_Changed" Unchecked="AutoRefresh_Changed"/>
+                            </StackPanel>
+
+                            <!-- Поле быстрого поиска / фильтрации сеансов, баз и соединений -->
+                            <Border Grid.Column="1" Background="#181818" BorderBrush="{StaticResource HairlineBorder}" BorderThickness="1" CornerRadius="3" Margin="8,0,12,0" Padding="8,2">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="🔍" FontSize="11" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="{StaticResource MidAsh}"/>
+                                    <TextBox x:Name="TxtSearchFilter" Grid.Column="1" Background="Transparent" BorderThickness="0" Foreground="{StaticResource Vapor}" FontSize="12" VerticalAlignment="Center" TextChanged="TxtSearchFilter_TextChanged"/>
+                                    <TextBlock x:Name="TxtFilterPlaceholder" Grid.Column="1" Text="Быстрый фильтр по базе, пользователю, хосту или AppId..." Foreground="{StaticResource MidAsh}" FontSize="11.5" VerticalAlignment="Center" IsHitTestVisible="False" Margin="2,0,0,0"/>
+                                    <TextBlock x:Name="TxtFilterCount" Grid.Column="2" Text="" Foreground="{StaticResource EmberDiode}" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" Margin="6,0,4,0"/>
+                                </Grid>
+                            </Border>
+
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button Content="📋 Скопировать /metrics" Click="CopyMetrics_Click" Margin="0,0,6,0" ToolTip="Скопировать сырой текст метрик в буфер обмена"/>
+                                <Button Content="💾 Экспорт в файл..." Style="{StaticResource PrimaryButton}" Click="ExportMetrics_Click" Margin="0,0,6,0" ToolTip="Экспорт данных в Excel (CSV), JSON или Prometheus с учетом текущего фильтра"/>
+                                <Button Content="🌐 Открыть в браузере" Style="{StaticResource GhostButton}" Click="OpenBrowser_Click"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- Карточки ключевых показателей (KPI) -->
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+
+                            <Border Grid.Column="0" Background="{StaticResource CharcoalPress}" BorderBrush="{StaticResource HairlineBorder}" BorderThickness="1" CornerRadius="0" Padding="12,8" Margin="0,0,4,0">
+                                <StackPanel>
+                                    <TextBlock Text="СТАТУС RAS" Foreground="{StaticResource MidAsh}" FontSize="10" FontWeight="SemiBold"/>
+                                    <TextBlock x:Name="CardRasStatus" Text="Не проверено" Foreground="{StaticResource Vapor}" FontSize="15" FontWeight="Bold" Margin="0,3,0,0"/>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Grid.Column="1" Background="{StaticResource CharcoalPress}" BorderBrush="{StaticResource HairlineBorder}" BorderThickness="1" CornerRadius="0" Padding="12,8" Margin="2,0,2,0">
+                                <StackPanel>
+                                    <TextBlock Text="АКТИВНЫХ СЕАНСОВ" Foreground="{StaticResource MidAsh}" FontSize="10" FontWeight="SemiBold"/>
+                                    <TextBlock x:Name="CardSessionsCount" Text="0" Foreground="{StaticResource EmberDiode}" FontSize="16" FontWeight="Bold" Margin="0,3,0,0"/>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Grid.Column="2" Background="{StaticResource CharcoalPress}" BorderBrush="{StaticResource HairlineBorder}" BorderThickness="1" CornerRadius="0" Padding="12,8" Margin="2,0,2,0">
+                                <StackPanel>
+                                    <TextBlock Text="СОЕДИНЕНИЙ" Foreground="{StaticResource MidAsh}" FontSize="10" FontWeight="SemiBold"/>
+                                    <TextBlock x:Name="CardConnectionsCount" Text="0" Foreground="{StaticResource Vapor}" FontSize="16" FontWeight="Bold" Margin="0,3,0,0"/>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Grid.Column="3" Background="{StaticResource CharcoalPress}" BorderBrush="{StaticResource HairlineBorder}" BorderThickness="1" CornerRadius="0" Padding="12,8" Margin="2,0,2,0">
+                                <StackPanel>
+                                    <TextBlock Text="ЗАНЯТО ЛИЦЕНЗИЙ" Foreground="{StaticResource MidAsh}" FontSize="10" FontWeight="SemiBold"/>
+                                    <TextBlock x:Name="CardLicensesCount" Text="0" Foreground="{StaticResource Vapor}" FontSize="16" FontWeight="Bold" Margin="0,3,0,0"/>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Grid.Column="4" Background="{StaticResource CharcoalPress}" BorderBrush="{StaticResource HairlineBorder}" BorderThickness="1" CornerRadius="0" Padding="12,8" Margin="4,0,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="ВРЕМЯ СБОРА" Foreground="{StaticResource MidAsh}" FontSize="10" FontWeight="SemiBold"/>
+                                    <TextBlock x:Name="CardScrapeDuration" Text="0 ms" Foreground="{StaticResource Vapor}" FontSize="16" FontWeight="Bold" Margin="0,3,0,0"/>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+                    </StackPanel>
+
+                    <!-- Вложенные вкладки данных -->
+                    <TabControl x:Name="DataSubTabControl" Grid.Row="1" Background="Transparent" BorderThickness="0">
+                        <TabItem Header="Сеансы 1С">
+                            <DataGrid x:Name="GridSessions" Margin="0,6,0,0" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" IsReadOnly="True" SelectionUnit="FullRow" GridLinesVisibility="All" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="База данных" Binding="{Binding BaseName}" Width="1.5*" MinWidth="110"/>
+                                    <DataGridTextColumn Header="Пользователь" Binding="{Binding UserName}" Width="1.8*" MinWidth="130"/>
+                                    <DataGridTextColumn Header="Клиент (AppId)" Binding="{Binding AppId}" Width="1.1*" MinWidth="85"/>
+                                    <DataGridTextColumn Header="Хост подключения" Binding="{Binding Host}" Width="1.3*" MinWidth="105"/>
+                                    <DataGridTextColumn Header="Память (МБ)" Binding="{Binding MemoryMb, StringFormat={}{0:N1}}" Width="1.1*" MinWidth="85"/>
+                                    <DataGridTextColumn Header="CPU (с)" Binding="{Binding CpuTimeSec, StringFormat={}{0:F2}}" Width="0.9*" MinWidth="70"/>
+                                    <DataGridTextColumn Header="Вызовы" Binding="{Binding CallsCount, StringFormat={}{0:N0}}" Width="0.9*" MinWidth="70"/>
+                                    <DataGridTextColumn Header="СУБД (МБ)" Binding="{Binding DbmsTrafficMb, StringFormat={}{0:N2}}" Width="1*" MinWidth="75"/>
+                                    <DataGridTextColumn Header="СУБД (с)" Binding="{Binding DbmsDurationSec, StringFormat={}{0:F2}}" Width="1*" MinWidth="75"/>
+                                    <DataGridTextColumn Header="ID сеанса" Binding="{Binding Id}" Width="0.9*" MinWidth="65"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </TabItem>
+
+                        <TabItem Header="Соединения">
+                            <DataGrid x:Name="GridConnections" Margin="0,6,0,0" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" IsReadOnly="True" SelectionUnit="FullRow" GridLinesVisibility="All" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="База данных" Binding="{Binding BaseName}" Width="2*" MinWidth="140"/>
+                                    <DataGridTextColumn Header="Тип соединения" Binding="{Binding AppId}" Width="2*" MinWidth="140"/>
+                                    <DataGridTextColumn Header="Хост подключения" Binding="{Binding Host}" Width="2*" MinWidth="140"/>
+                                    <DataGridTextColumn Header="ID соединения" Binding="{Binding Id}" Width="1*" MinWidth="100"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </TabItem>
+
+                        <TabItem Header="Процессы 1С">
+                            <DataGrid x:Name="GridProcesses" Margin="0,6,0,0" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" IsReadOnly="True" SelectionUnit="FullRow" GridLinesVisibility="All" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Хост" Binding="{Binding Host}" Width="1.5*" MinWidth="110"/>
+                                    <DataGridTextColumn Header="PID" Binding="{Binding Pid}" Width="0.8*" MinWidth="75"/>
+                                    <DataGridTextColumn Header="Процесс" Binding="{Binding ProcessName}" Width="1*" MinWidth="85"/>
+                                    <DataGridTextColumn Header="Производительность" Binding="{Binding AvailablePerformance}" Width="1.8*" MinWidth="150"/>
+                                    <DataGridTextColumn Header="Память (МБ)" Binding="{Binding WorkingSetMb, StringFormat={}{0:N1}}" Width="1.2*" MinWidth="100"/>
+                                    <DataGridTextColumn Header="Вызовы (мс)" Binding="{Binding AvgCallTimeMs, StringFormat={}{0:F2}}" Width="1.2*" MinWidth="100"/>
+                                    <DataGridTextColumn Header="Вызовы СУБД (мс)" Binding="{Binding AvgDbCallTimeMs, StringFormat={}{0:F2}}" Width="1.3*" MinWidth="110"/>
+                                    <DataGridTextColumn Header="Блокировки (мс)" Binding="{Binding AvgLockCallTimeMs, StringFormat={}{0:F2}}" Width="1.3*" MinWidth="110"/>
+                                    <DataGridTextColumn Header="Сервер (мс)" Binding="{Binding AvgServerCallTimeMs, StringFormat={}{0:F2}}" Width="1.3*" MinWidth="110"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </TabItem>
+
+                        <TabItem Header="Информационные базы">
+                            <DataGrid x:Name="GridBases" Margin="0,6,0,0" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" IsReadOnly="True" SelectionUnit="FullRow" GridLinesVisibility="All" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Имя базы" Binding="{Binding Name}" Width="2*" MinWidth="150"/>
+                                    <DataGridTextColumn Header="Описание" Binding="{Binding Descr}" Width="3*" MinWidth="250"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </TabItem>
+
+                        <TabItem Header="Диски и ОС сервера">
+                            <Grid Margin="0,6,0,0">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="1*"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="1*"/>
+                                </Grid.RowDefinitions>
+
+                                <!-- Пояснительная плашка о дисках целевого сервера 1С -->
+                                <Border Grid.Row="0" Background="{StaticResource CharcoalPress}" BorderBrush="{StaticResource HairlineBorder}" BorderThickness="1" Padding="12,10" Margin="0,0,0,8">
+                                    <StackPanel>
+                                        <TextBlock Text="🖥️ СИСТЕМНЫЕ РЕСУРСЫ И ФИЗИЧЕСКИЕ ДИСКИ ЦЕЛЕВОГО СЕРВЕРА 1С" FontWeight="SemiBold" Foreground="{StaticResource EmberDiode}" FontSize="12"/>
+                                        <TextBlock TextWrapping="Wrap" Margin="0,4,0,0" Foreground="{StaticResource Mist}" FontSize="11" LineHeight="16">
+                                            Показатели дисковой подсистемы, общей загрузки CPU и процессов 1С (ragent, rmngr, rphost) целевого сервера. Данные опрашиваются напрямую со службы OneSPrometheusExporter целевого хоста (http://хост:порт/metrics).
+                                        </TextBlock>
+                                        <TextBlock x:Name="TxtLocalHostInfo" Text="Целевой сервер: опрос..." Foreground="{StaticResource Vapor}" FontWeight="SemiBold" FontSize="11" Margin="0,6,0,0"/>
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- Таблица дисков -->
+                                <DataGrid x:Name="GridDisks" Grid.Row="1" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" IsReadOnly="True" SelectionUnit="FullRow" GridLinesVisibility="All" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Margin="0,0,0,8">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="Диск / Том" Binding="{Binding Device}" Width="1.5*" MinWidth="100"/>
+                                        <DataGridTextColumn Header="Всего (ГБ)" Binding="{Binding TotalGb, StringFormat={}{0:N1}}" Width="1.5*" MinWidth="100"/>
+                                        <DataGridTextColumn Header="Свободно (ГБ)" Binding="{Binding FreeGb, StringFormat={}{0:N1}}" Width="1.5*" MinWidth="100"/>
+                                        <DataGridTextColumn Header="Занято (%)" Binding="{Binding UsedPercent, StringFormat={}{0:F1}%}" Width="1.5*" MinWidth="100"/>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+
+                                <TextBlock Grid.Row="2" Text="ПРОЦЕССЫ 1С В ОПЕРАЦИОННОЙ СИСТЕМЕ (ragent, rmngr, rphost)" Foreground="{StaticResource MidAsh}" FontSize="10" FontWeight="SemiBold" Margin="0,2,0,4"/>
+
+                                <!-- Таблица процессов 1С ОС -->
+                                <DataGrid x:Name="GridSystemProcesses" Grid.Row="3" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" IsReadOnly="True" SelectionUnit="FullRow" GridLinesVisibility="All" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="Имя процесса" Binding="{Binding Name}" Width="2*" MinWidth="120"/>
+                                        <DataGridTextColumn Header="PID" Binding="{Binding Pid}" Width="1.5*" MinWidth="80"/>
+                                        <DataGridTextColumn Header="Память WorkingSet (МБ)" Binding="{Binding WorkingSetMb, StringFormat={}{0:N1}}" Width="2*" MinWidth="140"/>
+                                        <DataGridTextColumn Header="Потоков" Binding="{Binding Threads}" Width="1.5*" MinWidth="90"/>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                            </Grid>
+                        </TabItem>
+
+                        <TabItem Header="Сырой вывод /metrics">
+                            <Border Margin="0,6,0,0" Background="#0C0C0C" BorderBrush="{StaticResource HairlineBorder}" BorderThickness="1">
+                                <TextBox x:Name="TxtRawMetrics" Style="{StaticResource CodeViewerTextBox}" IsReadOnly="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"/>
+                            </Border>
+                        </TabItem>
+                    </TabControl>
+                </Grid>
+            </TabItem>
+
+            <!-- ВКЛАДКА 2: НАСТРОЙКИ, РОТАЦИЯ ЛОГОВ И СЛУЖБА -->
+            <TabItem Header="⚙️ ПАРАМЕТРЫ И СЛУЖБА">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,6,0,0">
+                    <StackPanel Margin="0,0,6,0">
+
+                        <!-- ВЕРХНЯЯ ПАНЕЛЬ ДЕЙСТВИЙ: Кнопка сохранения параметров находится здесь вверху -->
+                        <Border Background="{StaticResource CharcoalPress}" BorderBrush="{StaticResource HairlineBorder}" BorderThickness="1" Padding="14,10" Margin="0,0,0,10">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Ellipse Width="8" Height="8" Fill="{StaticResource EmberDiode}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                    <TextBlock Text="ПАРАМЕТРЫ ЭКСПОРТЕРА И СЛУЖБЫ WINDOWS" FontWeight="Bold" Foreground="{StaticResource Vapor}" FontSize="13" VerticalAlignment="Center"/>
+                                    <Rectangle Width="1" Height="14" Fill="#383838" Margin="12,0" VerticalAlignment="Center"/>
+                                    <TextBlock Text="Конфигурация RAS кластера 1С, сетевых портов, таймингов и управления службой" Foreground="{StaticResource MidAsh}" FontSize="11.5" VerticalAlignment="Center"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Button x:Name="BtnSaveConfigHeader" Content="СОХРАНИТЬ НАСТРОЙКИ" Click="SaveSettings_Click" Style="{StaticResource GhostButton}" IsEnabled="False" Margin="0,0,8,0" ToolTip="Сохранить измененные параметры в appsettings.json"/>
+                                    <Button Content="СБРОСИТЬ" Click="ReloadConfig_Click" Style="{StaticResource GhostButton}" ToolTip="Сбросить несохраненные изменения и перезагрузить файл appsettings.json"/>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <!-- ДВЕ СИММЕТРИЧНЫЕ КОЛОНКИ: Параметры RAS/Сервера слева, Служба/Логи справа -->
+                        <Grid Margin="0,0,0,10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+
+                            <!-- Левая колонка: RAS и Параметры Экспортера -->
+                            <StackPanel Grid.Column="0" Margin="0,0,6,0">
+                                <!-- 1. Параметры RAS -->
+                                <Border Background="{StaticResource CharcoalPress}" BorderBrush="{StaticResource HairlineBorder}" BorderThickness="1" CornerRadius="0" Padding="14" Margin="0,0,0,10">
+                                    <StackPanel>
+                                        <TextBlock Text="ПОДКЛЮЧЕНИЕ К КЛАСТЕРУ 1С (RAS)" FontWeight="SemiBold" Foreground="{StaticResource Vapor}" FontSize="12.5" Margin="0,0,0,10"/>
+
+                                        <Grid Margin="0,0,0,8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="2*"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Grid.Column="0" Margin="0,0,6,0">
+                                                <TextBlock Text="Хост службы RAS:" Foreground="{StaticResource MidAsh}" FontSize="11" Margin="0,0,0,4"/>
+                                                <TextBox x:Name="TxtRasHost" Text="localhost"/>
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="1">
+                                                <TextBlock Text="Порт RAS:" Foreground="{StaticResource MidAsh}" FontSize="11" Margin="0,0,0,4"/>
+                                                <TextBox x:Name="TxtRasPort" Text="1545"/>
+                                            </StackPanel>
+                                        </Grid>
+
+                                        <TextBlock Text="Путь к утилите rac.exe:" Foreground="{StaticResource MidAsh}" FontSize="11" Margin="0,0,0,4"/>
+                                        <Grid Margin="0,0,0,8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBox x:Name="TxtRacPath" Grid.Column="0" Text="auto" Margin="0,0,6,0"/>
+                                            <Button Grid.Column="1" Content="ОБНАРУЖИТЬ" Click="AutoDetectRac_Click" Style="{StaticResource GhostButton}" Margin="0,0,4,0"/>
+                                            <Button Grid.Column="2" Content="ОБЗОР..." Click="BrowseRac_Click"/>
+                                        </Grid>
+
+                                        <Grid Margin="0,0,0,8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Grid.Column="0" Margin="0,0,6,0">
+                                                <TextBlock Text="Пользователь кластера:" Foreground="{StaticResource MidAsh}" FontSize="11" Margin="0,0,0,4"/>
+                                                <TextBox x:Name="TxtClusterUser"/>
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="1">
+                                                <TextBlock Text="Пароль администратора:" Foreground="{StaticResource MidAsh}" FontSize="11" Margin="0,0,0,4"/>
+                                                <PasswordBox x:Name="TxtClusterPassword"/>
+                                            </StackPanel>
+                                        </Grid>
+
+                                        <Grid Margin="0,0,0,8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="1.2*"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Grid.Column="0" Margin="0,0,6,0">
+                                                <TextBlock Text="Кодировка вывода rac.exe:" Foreground="{StaticResource MidAsh}" FontSize="11" Margin="0,0,0,4"/>
+                                                <ComboBox x:Name="CmbEncoding" SelectedIndex="0">
+                                                    <ComboBoxItem Content="auto (Автоопределение CP866 / 1251 / UTF-8)"/>
+                                                    <ComboBoxItem Content="cp866 (Консоль Windows OEM)"/>
+                                                    <ComboBoxItem Content="windows-1251 (ANSI)"/>
+                                                    <ComboBoxItem Content="utf-8 (Unicode)"/>
+                                                </ComboBox>
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="1">
+                                                <TextBlock Text="ID кластера (пусто = авто):" Foreground="{StaticResource MidAsh}" FontSize="11" Margin="0,0,0,4"/>
+                                                <TextBox x:Name="TxtClusterId"/>
+                                            </StackPanel>
+                                        </Grid>
+
+                                        <Button Content="🔍 ПРОВЕРИТЬ СВЯЗЬ С RAS" Style="{StaticResource PrimaryButton}" Click="TestRasConnection_Click" HorizontalAlignment="Left" Margin="0,2,0,2"/>
+                                        <TextBlock x:Name="TxtTestResult" Text="" Foreground="{StaticResource MidAsh}" FontSize="11" Visibility="Collapsed" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- 2. Параметры Сервера Exporter -->
+                                <Border Background="{StaticResource CharcoalPress}" BorderBrush="{StaticResource HairlineBorder}" BorderThickness="1" CornerRadius="0" Padding="14">
+                                    <StackPanel>
+                                        <TextBlock Text="ПАРАМЕТРЫ СЕРВЕРА И ЭКСПОРТА" FontWeight="SemiBold" Foreground="{StaticResource Vapor}" FontSize="12.5" Margin="0,0,0,10"/>
+
+                                        <Grid Margin="0,0,0,8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="1.3*"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Grid.Column="0" Margin="0,0,6,0">
+                                                <TextBlock Text="Хост Exporter:" Foreground="{StaticResource MidAsh}" FontSize="11" Margin="0,0,0,4"/>
+                                                <TextBox x:Name="TxtServerHost" Text="localhost"/>
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="1" Margin="0,0,6,0">
+                                                <TextBlock Text="Порт Exporter:" Foreground="{StaticResource MidAsh}" FontSize="11" Margin="0,0,0,4"/>
+                                                <TextBox x:Name="TxtServerPort" Text="9091"/>
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="2" Margin="0,0,6,0">
+                                                <TextBlock Text="Таймаут rac (сек):" Foreground="{StaticResource MidAsh}" FontSize="11" Margin="0,0,0,4"/>
+                                                <TextBox x:Name="TxtTimeout" Text="15"/>
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="3">
+                                                <TextBlock Text="TTL кэша (сек):" Foreground="{StaticResource MidAsh}" FontSize="11" Margin="0,0,0,4"/>
+                                                <TextBox x:Name="TxtCacheTtl" Text="10"/>
+                                            </StackPanel>
+                                        </Grid>
+
+                                        <TextBlock Text="Префикс метрик:" Foreground="{StaticResource MidAsh}" FontSize="11" Margin="0,0,0,4"/>
+                                        <TextBox x:Name="TxtMetricPrefix" Text="ones_" Margin="0,0,0,8"/>
+
+                                        <CheckBox x:Name="ChkCompatibility" Content="Режим совместимости со старыми дашбордами (дублирование метрик)" IsChecked="True" Foreground="{StaticResource Vapor}"/>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+
+                            <!-- Правая колонка: Служба Windows, Хранение логов и Терминал журнала -->
+                            <StackPanel Grid.Column="1" Margin="6,0,0,0">
+                                <!-- 3. Служба Windows -->
+                                <Border Background="{StaticResource CharcoalPress}" BorderBrush="{StaticResource HairlineBorder}" BorderThickness="1" CornerRadius="0" Padding="14" Margin="0,0,0,10">
+                                    <StackPanel>
+                                        <TextBlock Text="СЛУЖБА WINDOWS (OneSPrometheusExporter)" FontWeight="SemiBold" Foreground="{StaticResource Vapor}" FontSize="12.5" Margin="0,0,0,8"/>
+
+                                        <Border Background="#141414" BorderBrush="{StaticResource HairlineBorder}" BorderThickness="1" CornerRadius="3" Padding="10,6" Margin="0,0,0,8">
+                                            <TextBlock x:Name="TxtServiceDetailStatus" Text="Проверка состояния службы..." Foreground="{StaticResource MidAsh}" FontSize="11.5"/>
+                                        </Border>
+
+                                        <WrapPanel Margin="0,0,0,0">
+                                            <Button Content="УСТАНОВИТЬ" Click="InstallService_Click" Margin="0,0,6,4" ToolTip="Зарегистрировать службу в Windows"/>
+                                            <Button Content="ЗАПУСТИТЬ" Style="{StaticResource PrimaryButton}" Click="StartService_Click" Margin="0,0,6,4"/>
+                                            <Button Content="ОСТАНОВИТЬ" Click="StopService_Click" Margin="0,0,6,4"/>
+                                            <Button Content="ПЕРЕЗАПУСТИТЬ" Click="RestartService_Click" Margin="0,0,6,4"/>
+                                            <Button Content="УДАЛИТЬ СЛУЖБУ" Style="{StaticResource DangerButton}" Click="UninstallService_Click" Margin="0,0,0,4" ToolTip="Остановить и удалить службу из реестра"/>
+                                        </WrapPanel>
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- 4. Настройки Ротации и Хранения логов -->
+                                <Border Background="{StaticResource CharcoalPress}" BorderBrush="{StaticResource HairlineBorder}" BorderThickness="1" CornerRadius="0" Padding="14" Margin="0,0,0,10">
+                                    <StackPanel>
+                                        <TextBlock Text="УПРАВЛЕНИЕ РОТАЦИЕЙ И ХРАНЕНИЕМ ЛОГОВ" FontWeight="SemiBold" Foreground="{StaticResource Vapor}" FontSize="12.5" Margin="0,0,0,8"/>
+
+                                        <Grid Margin="0,0,0,8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Grid.Column="0" Margin="0,0,6,0">
+                                                <TextBlock Text="Срок (дней):" Foreground="{StaticResource MidAsh}" FontSize="11" Margin="0,0,0,4"/>
+                                                <TextBox x:Name="TxtLogRetainedDays" Text="30" ToolTip="Срок хранения файлов логов в днях"/>
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="1" Margin="0,0,6,0">
+                                                <TextBlock Text="Макс объем (МБ):" Foreground="{StaticResource MidAsh}" FontSize="11" Margin="0,0,0,4"/>
+                                                <TextBox x:Name="TxtLogMaxTotalSizeMb" Text="500" ToolTip="Максимальный суммарный объем всех логов"/>
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="2" Margin="0,0,6,0">
+                                                <TextBlock Text="Файл (МБ):" Foreground="{StaticResource MidAsh}" FontSize="11" Margin="0,0,0,4"/>
+                                                <TextBox x:Name="TxtLogMaxFileSizeMb" Text="20" ToolTip="Размер файла до ротации"/>
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="3">
+                                                <TextBlock Text="Уровень:" Foreground="{StaticResource MidAsh}" FontSize="11" Margin="0,0,0,4"/>
+                                                <ComboBox x:Name="CmbLogLevel" SelectedIndex="0">
+                                                    <ComboBoxItem Content="Information"/>
+                                                    <ComboBoxItem Content="Debug"/>
+                                                    <ComboBoxItem Content="Warning"/>
+                                                    <ComboBoxItem Content="Error"/>
+                                                </ComboBox>
+                                            </StackPanel>
+                                        </Grid>
+
+                                        <StackPanel Orientation="Horizontal">
+                                            <Button Content="🧹 ОЧИСТИТЬ СТАРЫЕ ЛОГИ" Click="EnforceLogRetention_Click" Margin="0,0,6,0" ToolTip="Принудительно удалить устаревшие файлы"/>
+                                            <Button Content="📁 ПАПКА ЛОГОВ" Click="OpenLogsFolder_Click" Style="{StaticResource GhostButton}"/>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- 5. Журнал службы и событий (высота выровнена идеально под левую колонку) -->
+                                <Border Background="{StaticResource CharcoalPress}" BorderBrush="{StaticResource HairlineBorder}" BorderThickness="1" CornerRadius="0" Padding="14">
+                                    <Grid>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto"/>
+                                            <RowDefinition Height="Auto"/>
+                                            <RowDefinition Height="Auto"/>
+                                        </Grid.RowDefinitions>
+
+                                        <Grid Grid.Row="0" Margin="0,0,0,6">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                <Ellipse Width="7" Height="7" Fill="{StaticResource EmberDiode}" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                                                <TextBlock Text="ЖУРНАЛ СЛУЖБЫ И СОБЫТИЙ" FontWeight="SemiBold" Foreground="{StaticResource Vapor}" FontSize="12" VerticalAlignment="Center"/>
+                                            </StackPanel>
+
+                                            <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                                <Button Content="🔄 ОБНОВИТЬ" Click="RefreshLogs_Click" Margin="0,0,5,0" ToolTip="Перечитать последние строки активного лог-файла"/>
+                                                <Button Content="📋 КОПИРОВАТЬ" Click="CopyLogs_Click" Style="{StaticResource GhostButton}" Margin="0,0,5,0" ToolTip="Скопировать журнал в буфер обмена"/>
+                                                <Button Content="🧹 ОЧИСТИТЬ" Click="ClearLogsView_Click" Style="{StaticResource GhostButton}" ToolTip="Очистить экран журнала"/>
+                                            </StackPanel>
+                                        </Grid>
+
+                                        <Border Grid.Row="1" Background="#161616" BorderBrush="#292929" BorderThickness="1" Padding="8,4" Margin="0,0,0,6">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock x:Name="TxtLogFileInfo" Text="Активный файл: поиск логов..." Foreground="{StaticResource MidAsh}" FontSize="10.5" FontFamily="Consolas, monospace" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                                <TextBlock Grid.Column="1" Text="100 строк" Foreground="#666666" FontSize="10.5" FontFamily="Consolas, monospace" VerticalAlignment="Center"/>
+                                            </Grid>
+                                        </Border>
+
+                                        <Border Grid.Row="2" Background="#0C0C0C" BorderBrush="#262626" BorderThickness="1" Height="100">
+                                            <TextBox x:Name="TxtServiceLogs" Style="{StaticResource CodeViewerTextBox}" IsReadOnly="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"/>
+                                        </Border>
+                                    </Grid>
+                                </Border>
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- ПОЛНОШИРИННЫЙ БЛОК НА ВСЮ ШИРИНУ: СОСТАВ МЕТРИК И МОДУЛЕЙ СБОРА (EXPORTERS) -->
+                        <Border Background="{StaticResource CharcoalPress}" BorderBrush="{StaticResource HairlineBorder}" BorderThickness="1" CornerRadius="0" Padding="14">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Ellipse Width="7" Height="7" Fill="{StaticResource EmberDiode}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                        <TextBlock Text="СОСТАВ МЕТРИК И МОДУЛЕЙ СБОРА (EXPORTERS)" FontWeight="SemiBold" Foreground="{StaticResource Vapor}" FontSize="12.5" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                        <Button Content="ВКЛЮЧИТЬ ВСЕ" Click="SelectAllExporters_Click" Style="{StaticResource GhostButton}" Margin="0,0,6,0" ToolTip="Включить все 9 коллекторов метрик"/>
+                                        <Button Content="ОТКЛЮЧИТЬ ВСЕ" Click="DeselectAllExporters_Click" Style="{StaticResource GhostButton}" ToolTip="Отключить все коллекторы метрик"/>
+                                    </StackPanel>
+                                </Grid>
+                                <TextBlock Text="Включение и отключение конкретных коллекторов метрик кластера 1С и операционной системы сервера:" Foreground="{StaticResource MidAsh}" FontSize="11" Margin="0,0,0,12"/>
+
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+
+                                    <!-- Колонка 1: Сеансы и лицензии -->
+                                    <Border Grid.Column="0" Background="#161616" BorderBrush="#2B2B2B" BorderThickness="1" Padding="12" Margin="0,0,6,0">
+                                        <StackPanel>
+                                            <TextBlock Text="СЕАНСЫ И ЛИЦЕНЗИИ" Foreground="{StaticResource EmberDiode}" FontSize="10.5" FontWeight="Bold" Margin="0,0,0,10"/>
+
+                                            <CheckBox x:Name="ChkExpSession" Margin="0,0,0,10" IsChecked="True">
+                                                <StackPanel>
+                                                    <TextBlock Text="session" FontWeight="SemiBold" Foreground="{StaticResource Vapor}"/>
+                                                    <TextBlock Text="Активные сеансы по базам и типам клиентов" FontSize="10.5" Foreground="{StaticResource MidAsh}"/>
+                                                </StackPanel>
+                                            </CheckBox>
+
+                                            <CheckBox x:Name="ChkExpConnect" Margin="0,0,0,10" IsChecked="True">
+                                                <StackPanel>
+                                                    <TextBlock Text="connect" FontWeight="SemiBold" Foreground="{StaticResource Vapor}"/>
+                                                    <TextBlock Text="Открытые соединения с кластером 1С" FontSize="10.5" Foreground="{StaticResource MidAsh}"/>
+                                                </StackPanel>
+                                            </CheckBox>
+
+                                            <CheckBox x:Name="ChkExpClientLic" IsChecked="True">
+                                                <StackPanel>
+                                                    <TextBlock Text="client_lic" FontWeight="SemiBold" Foreground="{StaticResource Vapor}"/>
+                                                    <TextBlock Text="Клиентские лицензии (HASP, программные, сервер)" FontSize="10.5" Foreground="{StaticResource MidAsh}"/>
+                                                </StackPanel>
+                                            </CheckBox>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <!-- Колонка 2: Процессы и телеметрия -->
+                                    <Border Grid.Column="1" Background="#161616" BorderBrush="#2B2B2B" BorderThickness="1" Padding="12" Margin="3,0,3,0">
+                                        <StackPanel>
+                                            <TextBlock Text="ПРОЦЕССЫ И ТЕЛЕМЕТРИЯ" Foreground="{StaticResource EmberDiode}" FontSize="10.5" FontWeight="Bold" Margin="0,0,0,10"/>
+
+                                            <CheckBox x:Name="ChkExpAvailablePerformance" Margin="0,0,0,10" IsChecked="True">
+                                                <StackPanel>
+                                                    <TextBlock Text="available_performance" FontWeight="SemiBold" Foreground="{StaticResource Vapor}"/>
+                                                    <TextBlock Text="Доступная производительность rphost (0-100)" FontSize="10.5" Foreground="{StaticResource MidAsh}"/>
+                                                </StackPanel>
+                                            </CheckBox>
+
+                                            <CheckBox x:Name="ChkExpProcesses" Margin="0,0,0,10" IsChecked="True">
+                                                <StackPanel>
+                                                    <TextBlock Text="processes" FontWeight="SemiBold" Foreground="{StaticResource Vapor}"/>
+                                                    <TextBlock Text="Время вызовов rphost (СУБД, блокировки) и память ОС" FontSize="10.5" Foreground="{StaticResource MidAsh}"/>
+                                                </StackPanel>
+                                            </CheckBox>
+
+                                            <CheckBox x:Name="ChkExpSessionsData" IsChecked="True">
+                                                <StackPanel>
+                                                    <TextBlock Text="sessions_data" FontWeight="SemiBold" Foreground="{StaticResource Vapor}"/>
+                                                    <TextBlock Text="Детальная телеметрия сессий (память, СУБД, трафик, ЦПУ)" FontSize="10.5" Foreground="{StaticResource MidAsh}"/>
+                                                </StackPanel>
+                                            </CheckBox>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <!-- Колонка 3: Задания и система -->
+                                    <Border Grid.Column="2" Background="#161616" BorderBrush="#2B2B2B" BorderThickness="1" Padding="12" Margin="6,0,0,0">
+                                        <StackPanel>
+                                            <TextBlock Text="ИНФРАСТРУКТУРА И ЗАДАНИЯ" Foreground="{StaticResource EmberDiode}" FontSize="10.5" FontWeight="Bold" Margin="0,0,0,10"/>
+
+                                            <CheckBox x:Name="ChkExpScheduleJob" Margin="0,0,0,10" IsChecked="True">
+                                                <StackPanel>
+                                                    <TextBlock Text="shedule_job" FontWeight="SemiBold" Foreground="{StaticResource Vapor}"/>
+                                                    <TextBlock Text="Блокировка регламентных заданий по базам" FontSize="10.5" Foreground="{StaticResource MidAsh}"/>
+                                                </StackPanel>
+                                            </CheckBox>
+
+                                            <CheckBox x:Name="ChkExpCpu" Margin="0,0,0,10" IsChecked="True">
+                                                <StackPanel>
+                                                    <TextBlock Text="cpu" FontWeight="SemiBold" Foreground="{StaticResource Vapor}"/>
+                                                    <TextBlock Text="Общий процент загрузки процессора (CPU %)" FontSize="10.5" Foreground="{StaticResource MidAsh}"/>
+                                                </StackPanel>
+                                            </CheckBox>
+
+                                            <CheckBox x:Name="ChkExpDisk" IsChecked="True">
+                                                <StackPanel>
+                                                    <TextBlock Text="disk" FontWeight="SemiBold" Foreground="{StaticResource Vapor}"/>
+                                                    <TextBlock Text="Диски сервера (объем, свободное место, %)" FontSize="10.5" Foreground="{StaticResource MidAsh}"/>
+                                                </StackPanel>
+                                            </CheckBox>
+                                        </StackPanel>
+                                    </Border>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+            <!-- ВКЛАДКА 3: СПРАВКА И ДОКУМЕНТАЦИЯ -->
+            <TabItem Header="ℹ️ СПРАВКА">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,8,0,0">
+                    <Grid Margin="0,0,6,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="1.1*"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+
+                        <!-- Левая колонка справки -->
+                        <StackPanel Grid.Column="0" Margin="0,0,6,0">
+                            <!-- 1. Интеграция с Prometheus -->
+                            <Border Background="{StaticResource CharcoalPress}" BorderBrush="{StaticResource HairlineBorder}" BorderThickness="1" CornerRadius="0" Padding="14" Margin="0,0,0,10">
+                                <StackPanel>
+                                    <Grid Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Ellipse Width="7" Height="7" Fill="{StaticResource EmberDiode}" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                                            <TextBlock Text="ИНТЕГРАЦИЯ С PROMETHEUS (prometheus.yml)" FontWeight="SemiBold" Foreground="{StaticResource Vapor}" FontSize="12.5" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                        <Button Grid.Column="1" Content="📋 СКОПИРОВАТЬ YAML" Click="CopyYaml_Click" Style="{StaticResource PrimaryButton}" ToolTip="Скопировать блок scrape_configs в буфер обмена"/>
+                                    </Grid>
+
+                                    <TextBlock Text="Добавьте следующую секцию в scrape_configs вашего сервера Prometheus или агента (VictoriaMetrics / vmagent):" Foreground="{StaticResource MidAsh}" FontSize="11.5" Margin="0,0,0,8" TextWrapping="Wrap"/>
+
+                                    <Border Background="#0C0C0C" BorderBrush="{StaticResource HairlineBorder}" BorderThickness="1" Padding="12,10" Margin="0,0,0,10">
+                                        <TextBlock FontFamily="Consolas, monospace" FontSize="11.5" Foreground="{StaticResource Vapor}" xml:space="preserve">scrape_configs:
+  - job_name: '1c-cluster-exporter'
+    scrape_interval: 15s
+    scrape_timeout: 10s
+    metrics_path: '/metrics'
+    static_configs:
+      - targets: ['lab-s-app12:9091']
+        labels:
+          environment: 'production'
+          cluster: 'main_1c'</TextBlock>
+                                    </Border>
+
+                                    <TextBlock Text="СЕТЕВЫЕ ЭНДПОИНТЫ ЭКСПОРТЕРА:" FontWeight="SemiBold" Foreground="{StaticResource Vapor}" FontSize="11.5" Margin="0,0,0,4"/>
+                                    <TextBlock Text="• GET /metrics — скрейп метрик в стандартном формате Prometheus text format 0.0.4." Foreground="{StaticResource MidAsh}" FontSize="11" Margin="0,0,0,2"/>
+                                    <TextBlock Text="• GET /health — проверка работоспособности (Health Check probe для Consul/K8s/балансировщиков)." Foreground="{StaticResource MidAsh}" FontSize="11"/>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- 2. Схема Архитектуры и Порты -->
+                            <Border Background="{StaticResource CharcoalPress}" BorderBrush="{StaticResource HairlineBorder}" BorderThickness="1" CornerRadius="0" Padding="14" Margin="0,0,0,10">
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,8">
+                                        <Ellipse Width="7" Height="7" Fill="{StaticResource EmberDiode}" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                                        <TextBlock Text="АРХИТЕКТУРА И СЕТЕВЫЕ ПОРТЫ" FontWeight="SemiBold" Foreground="{StaticResource Vapor}" FontSize="12.5" VerticalAlignment="Center"/>
+                                    </StackPanel>
+
+                                    <Border Background="#0C0C0C" BorderBrush="{StaticResource HairlineBorder}" BorderThickness="1" Padding="12,8" Margin="0,0,0,10">
+                                        <TextBlock FontFamily="Consolas, monospace" FontSize="11" Foreground="{StaticResource Vapor}" xml:space="preserve">[ Кластер 1С (rphost) ] ──(TCP:1545)──► [ Служба RAS (ras.exe) ]
+                                              │
+                                              ▼ (CLI / IPC: rac.exe)
+                                 [ OneSPrometheusExporter (:9091) ]
+                                              │
+                                              ▼ (HTTP GET /metrics)
+                                 [ Prometheus Server ──► Grafana ]</TextBlock>
+                                    </Border>
+
+                                    <TextBlock Text="ТАБЛИЦА ПОРТОВ:" FontWeight="SemiBold" Foreground="{StaticResource Vapor}" FontSize="11.5" Margin="0,0,0,4"/>
+                                    <TextBlock Text="• 1545 — порт службы Remote Administration Server (RAS) кластера 1С." Foreground="{StaticResource MidAsh}" FontSize="11" Margin="0,0,0,2"/>
+                                    <TextBlock Text="• 9091 — входящий HTTP-порт экспортера для сбора метрик Prometheus." Foreground="{StaticResource MidAsh}" FontSize="11" Margin="0,0,0,2"/>
+                                    <TextBlock Text="• 1540 / 1541 — служебные порты ragent и rmngr кластера серверов 1С." Foreground="{StaticResource MidAsh}" FontSize="11"/>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+
+                        <!-- Правая колонка справки -->
+                        <StackPanel Grid.Column="1" Margin="6,0,0,0">
+                            <!-- 3. Каталог метрик кластера 1С -->
+                            <Border Background="{StaticResource CharcoalPress}" BorderBrush="{StaticResource HairlineBorder}" BorderThickness="1" CornerRadius="0" Padding="14" Margin="0,0,0,10">
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,8">
+                                        <Ellipse Width="7" Height="7" Fill="{StaticResource EmberDiode}" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                                        <TextBlock Text="КАТАЛОГ МЕТРИК И ПРИМЕРЫ PROMQL" FontWeight="SemiBold" Foreground="{StaticResource Vapor}" FontSize="12.5" VerticalAlignment="Center"/>
+                                    </StackPanel>
+
+                                    <Border Background="#161616" BorderBrush="#292929" BorderThickness="1" Padding="10,6" Margin="0,0,0,6">
+                                        <StackPanel>
+                                            <TextBlock Text="ones_sessions (Gauge)" FontWeight="SemiBold" Foreground="{StaticResource EmberDiode}" FontSize="11.5"/>
+                                            <TextBlock Text="Активные сеансы пользователей по базам и типам клиентов (app_id)." Foreground="{StaticResource MidAsh}" FontSize="10.5" Margin="0,1,0,3"/>
+                                            <TextBlock Text="PromQL: sum(ones_sessions) by (base, app_id)" FontFamily="Consolas, monospace" Foreground="{StaticResource Vapor}" FontSize="10.5"/>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <Border Background="#161616" BorderBrush="#292929" BorderThickness="1" Padding="10,6" Margin="0,0,0,6">
+                                        <StackPanel>
+                                            <TextBlock Text="ones_connections (Gauge)" FontWeight="SemiBold" Foreground="{StaticResource EmberDiode}" FontSize="11.5"/>
+                                            <TextBlock Text="Физические соединения рабочих процессов с кластером." Foreground="{StaticResource MidAsh}" FontSize="10.5" Margin="0,1,0,3"/>
+                                            <TextBlock Text="PromQL: sum(ones_connections) by (base)" FontFamily="Consolas, monospace" Foreground="{StaticResource Vapor}" FontSize="10.5"/>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <Border Background="#161616" BorderBrush="#292929" BorderThickness="1" Padding="10,6" Margin="0,0,0,6">
+                                        <StackPanel>
+                                            <TextBlock Text="ones_client_licenses (Gauge)" FontWeight="SemiBold" Foreground="{StaticResource EmberDiode}" FontSize="11.5"/>
+                                            <TextBlock Text="Занятые клиентские лицензии (HASP / программные лицензии)." Foreground="{StaticResource MidAsh}" FontSize="10.5" Margin="0,1,0,3"/>
+                                            <TextBlock Text="PromQL: ones_client_licenses" FontFamily="Consolas, monospace" Foreground="{StaticResource Vapor}" FontSize="10.5"/>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <Border Background="#161616" BorderBrush="#292929" BorderThickness="1" Padding="10,6" Margin="0,0,0,6">
+                                        <StackPanel>
+                                            <TextBlock Text="ones_process_available_performance (Gauge)" FontWeight="SemiBold" Foreground="{StaticResource EmberDiode}" FontSize="11.5"/>
+                                            <TextBlock Text="Индекс доступной производительности рабочих процессов rphost." Foreground="{StaticResource MidAsh}" FontSize="10.5" Margin="0,1,0,3"/>
+                                            <TextBlock Text="PromQL: min(ones_process_available_performance) by (host)" FontFamily="Consolas, monospace" Foreground="{StaticResource Vapor}" FontSize="10.5"/>
+                                        </StackPanel>
+                                    </Border>
+
+                                    <Border Background="#161616" BorderBrush="#292929" BorderThickness="1" Padding="10,6">
+                                        <StackPanel>
+                                            <TextBlock Text="ones_scrape_duration_seconds (Gauge)" FontWeight="SemiBold" Foreground="{StaticResource EmberDiode}" FontSize="11.5"/>
+                                            <TextBlock Text="Длительность опроса утилиты rac.exe в секундах." Foreground="{StaticResource MidAsh}" FontSize="10.5" Margin="0,1,0,3"/>
+                                            <TextBlock Text="PromQL: ones_scrape_duration_seconds" FontFamily="Consolas, monospace" Foreground="{StaticResource Vapor}" FontSize="10.5"/>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- 4. Диагностика RAC и Оптимизации -->
+                            <Border Background="{StaticResource CharcoalPress}" BorderBrush="{StaticResource HairlineBorder}" BorderThickness="1" CornerRadius="0" Padding="14">
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,0,8">
+                                        <Ellipse Width="7" Height="7" Fill="{StaticResource EmberDiode}" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                                        <TextBlock Text="ДИАГНОСТИКА RAC И НАДЕЖНОСТЬ" FontWeight="SemiBold" Foreground="{StaticResource Vapor}" FontSize="12.5" VerticalAlignment="Center"/>
+                                    </StackPanel>
+
+                                    <TextBlock Text="КОМАНДЫ ПРОВЕРКИ СВЯЗИ (PowerShell):" FontWeight="SemiBold" Foreground="{StaticResource Vapor}" FontSize="11.5" Margin="0,0,0,4"/>
+                                    <Border Background="#0C0C0C" BorderBrush="{StaticResource HairlineBorder}" BorderThickness="1" Padding="10,6" Margin="0,0,0,8">
+                                        <TextBlock FontFamily="Consolas, monospace" FontSize="10.5" Foreground="{StaticResource Vapor}" xml:space="preserve">Test-NetConnection -ComputerName localhost -Port 1545
+rac cluster list localhost:1545
+rac session list --cluster=&lt;ID&gt; localhost:1545</TextBlock>
+                                    </Border>
+
+                                    <TextBlock Text="КЛЮЧЕВЫЕ ЗАЩИТНЫЕ МЕХАНИЗМЫ:" FontWeight="SemiBold" Foreground="{StaticResource Vapor}" FontSize="11.5" Margin="0,0,0,4"/>
+                                    <TextBlock Text="• TTL кэша (10 с) — запросы кэшируются в памяти, предотвращая частые тяжелые запуски rac.exe." Foreground="{StaticResource MidAsh}" FontSize="11" Margin="0,0,0,2"/>
+                                    <TextBlock Text="• Защита TSDB — исключены динамические PID Windows, метрики агрегируются строго по базам." Foreground="{StaticResource MidAsh}" FontSize="11" Margin="0,0,0,2"/>
+                                    <TextBlock Text="• Ротация логов — файлы старше 30 дней и папка свыше 500 МБ очищаются автоматически." Foreground="{StaticResource MidAsh}" FontSize="11"/>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </Grid>
+                </ScrollViewer>
+            </TabItem>
+        </TabControl>
+
+        <!-- 3. КОМПАКТНЫЙ СТАТУС БАР (Superlative Industrial Spec Footer) -->
+        <Border Grid.Row="2" Background="{StaticResource CharcoalPress}" CornerRadius="0" Padding="12,6" Margin="0,6,0,0" BorderBrush="{StaticResource HairlineBorder}" BorderThickness="1">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Ellipse x:Name="DotStatus" Width="8" Height="8" Fill="{StaticResource EmberDiode}" Margin="0,0,8,0"/>
+                    <TextBlock x:Name="TxtStatus" Text="Готов к работе. Укажите параметры подключения к RAS и нажмите «Запросить метрики»." Foreground="{StaticResource PulpCream}" FontSize="12" TextTrimming="CharacterEllipsis"/>
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <!-- Бейдж статуса службы Windows -->
+                    <Border x:Name="BadgeServiceStatus" Height="24" Background="#141414" BorderBrush="{StaticResource HairlineBorder}" BorderThickness="1" CornerRadius="12" Padding="10,0" VerticalAlignment="Center" Margin="0,0,8,0" ToolTip="Текущее состояние службы OneSPrometheusExporter в Windows">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Ellipse x:Name="DotServiceStatus" Width="8" Height="8" Fill="#8C8C8C" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="TxtServiceStatus" Text="Служба: Не установлена" Foreground="{StaticResource PulpCream}" FontSize="10.5" FontWeight="SemiBold" FontFamily="Consolas, monospace" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Кнопка сброса RAM -->
+                    <Button x:Name="BtnCleanMemory" Content="СБРОС RAM" Click="BtnCleanMemory_Click" Style="{StaticResource GhostButton}" Height="24" Padding="8,0" VerticalAlignment="Center" VerticalContentAlignment="Center" FontSize="10.5" Margin="0,0,8,0" ToolTip="Принудительное освобождение неиспользуемой оперативной памяти и запуск сборщика мусора .NET (GC.Collect)."/>
+
+                    <!-- Стильный бейдж версии и даты сборки -->
+                    <Border Height="24" Background="#141414" BorderBrush="{StaticResource HairlineBorder}" BorderThickness="1" CornerRadius="12" Padding="10,0" VerticalAlignment="Center" Margin="0,0,8,0">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="v1.2.0" Foreground="{StaticResource Vapor}" FontWeight="SemiBold" FontSize="10.5" FontFamily="Consolas, monospace" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="TxtAppBuildDate" Text=" • 07.09.2026" Foreground="{StaticResource MidAsh}" FontSize="10.5" FontFamily="Consolas, monospace" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Стильный бейдж GitHub автора -->
+                    <Border Height="24" Background="#141414" BorderBrush="{StaticResource GitHubBorder}" BorderThickness="1" CornerRadius="12" Padding="10,0" VerticalAlignment="Center" Cursor="Hand" MouseLeftButtonDown="TgLink_MouseLeftButtonDown" ToolTip="Открыть профиль автора в GitHub: @DarkSailas (https://github.com/DarkSailas)">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Path Data="M20.665,3.717 L2.935,10.554 C1.725,11.04 1.732,11.715 2.713,12.016 L7.265,13.436 L17.797,6.791 C18.295,6.488 18.75,6.651 18.376,6.983 L9.843,14.684 L9.53,19.354 C9.99,19.354 10.193,19.143 10.451,18.894 L12.662,16.744 L17.261,20.141 C18.109,20.608 18.718,20.368 18.929,19.356 L21.948,5.128 C22.257,3.889 21.475,3.328 20.665,3.717 Z" Fill="{StaticResource GitHubBlue}" Width="12" Height="12" Stretch="Uniform" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                            <TextBlock Text="@DarkSailas" Foreground="{StaticResource GitHubBlue}" FontSize="10.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>
